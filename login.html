@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html dir="rtl">
+  <head>
+    <base target="_top">
+    <style>
+      body { 
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        background-color: #f4f4f9; 
+        text-align: center; 
+        margin: 0; 
+        padding: 20px; 
+      }
+      
+      /* מסך התחברות משודרג */
+      #login-container {
+        background: white; 
+        max-width: 450px; 
+        margin: 8vh auto; 
+        padding: 40px 30px;
+        border-radius: 20px; 
+        box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        position: relative; 
+        overflow: hidden;
+      }
+      
+      #login-container::before {
+        content: ""; 
+        position: absolute; 
+        top: 0; 
+        left: 0; 
+        right: 0; 
+        height: 8px;
+        background: linear-gradient(to right, #3498db, #2ecc71);
+      }
+      
+      .login-logo {
+        max-width: 200px; 
+        height: auto; 
+        max-height: 130px; 
+        object-fit: contain; 
+        margin: 0 auto 25px auto;
+        display: block;
+      }
+
+      /* עיצוב טאבים בחירת סוג משתמש */
+      .tabs {
+        display: flex;
+        margin-bottom: 25px;
+        border-bottom: 2px solid #e2e8f0;
+      }
+      .tab {
+        flex: 1;
+        padding: 12px;
+        cursor: pointer;
+        color: #64748b;
+        font-weight: bold;
+        font-size: 16px;
+        border-bottom: 3px solid transparent;
+        transition: all 0.3s ease;
+      }
+      .tab:hover {
+        color: #3498db;
+      }
+      .tab.active {
+        color: #3498db;
+        border-bottom-color: #3498db;
+      }
+
+      .login-title { color: #2c3e50; font-size: 28px; margin-bottom: 5px; font-weight: 800; margin-top: 0; }
+      .login-subtitle { color: #64748b; font-size: 15px; margin-bottom: 30px; line-height: 1.5; }
+      
+      .input-group { margin-bottom: 20px; text-align: right; }
+      .input-group label { display: block; margin-bottom: 8px; color: #475569; font-weight: 600; font-size: 14px; }
+      
+      input { 
+        width: 100%; padding: 12px 15px; border: 2px solid #e2e8f0; border-radius: 10px; 
+        font-size: 16px; box-sizing: border-box; transition: all 0.3s ease; background: #f8fafc;
+      }
+      input:focus { border-color: #3498db; outline: none; background: white; box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2); }
+      
+      .login-btn { 
+        background: linear-gradient(135deg, #3498db, #2ecc71); color: white; 
+        padding: 14px 20px; border: none; border-radius: 10px; cursor: pointer; 
+        font-size: 18px; font-weight: bold; width: 100%; transition: 0.3s; margin-top: 10px;
+        box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+      }
+      .login-btn:hover { 
+        background: linear-gradient(135deg, #2980b9, #27ae60); 
+        transform: translateY(-2px); box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4); 
+      }
+      .login-btn:disabled { background: #cbd5e1; cursor: not-allowed; transform: none; box-shadow: none; }
+      
+      .error { color: #e74c3c; margin-top: 15px; font-weight: bold; }
+      .loading-msg { color: #3498db; margin-top: 15px; font-weight: bold; }
+
+    </style>
+  </head>
+  <body>
+
+    <div id="login-container">
+      <img src="https://drive.google.com/thumbnail?id=1tKSyfCv-hxv5MCAXlxpk_NUEg8b8-68K&sz=w500" alt="לוגו בית הספר" class="login-logo" id="schoolLogo" onerror="this.src='https://via.placeholder.com/200x100?text=לוגו+חסר'">
+      
+      <div class="tabs">
+        <div class="tab active" id="tab-student" onclick="setRole('student')">תלמיד/ה</div>
+        <div class="tab" id="tab-teacher" onclick="setRole('teacher')">צוות הוראה</div>
+      </div>
+
+      <h2 class="login-title" id="welcome-title">ברוכים הבאים! 🎓</h2>
+      <p class="login-subtitle" id="welcome-subtitle">התחברו למערכת התגים כדי לראות את ההישגים וההתקדמות שלכם במסע הלמידה.</p>
+      
+      <div class="input-group">
+        <label for="fullName">שם מלא</label>
+        <input type="text" id="fullName" autocomplete="name" placeholder="הקלידו שם מלא כפי שמופיע במאגר">
+      </div>
+
+      <div class="input-group">
+        <label for="loginSecret">קוד אישי או תעודת זהות</label>
+        <input type="password" id="loginSecret" inputmode="numeric" autocomplete="current-password" placeholder="4 ספרות או תעודת זהות">
+      </div>
+      
+      <button id="loginBtn" class="login-btn" onclick="handleLogin()">כניסה למערכת</button>
+      <div id="login-msg"></div>
+    </div>
+
+    <script>
+      // שמירת סוג המשתמש הנוכחי (ברירת מחדל: תלמיד)
+      let currentRole = 'student';
+
+      // פונקציה להחלפת מצב בין מורה לתלמיד
+      function setRole(role) {
+        currentRole = role;
+        
+        // עדכון עיצוב הטאבים
+        document.getElementById('tab-student').classList.toggle('active', role === 'student');
+        document.getElementById('tab-teacher').classList.toggle('active', role === 'teacher');
+        
+        // עדכון הטקסטים בהתאם לסוג המשתמש
+        if (role === 'teacher') {
+          document.getElementById('welcome-title').innerText = "אזור מורים 🧑‍🏫";
+          document.getElementById('welcome-subtitle').innerText = "התחברו כדי להעניק תגים ולעקוב אחר התקדמות התלמידים.";
+        } else {
+          document.getElementById('welcome-title').innerText = "ברוכים הבאים! 🎓";
+          document.getElementById('welcome-subtitle').innerText = "התחברו למערכת התגים כדי לראות את ההישגים שלכם.";
+        }
+        
+        // ניקוי שדות והודעות
+        document.getElementById('fullName').value = '';
+        document.getElementById('loginSecret').value = '';
+        document.getElementById('login-msg').innerText = '';
+      }
+
+      // פונקציית התחברות
+      function handleLogin() {
+        var fullName = document.getElementById('fullName').value.trim();
+        var secret = document.getElementById('loginSecret').value.trim();
+        var msgDiv = document.getElementById('login-msg');
+        var btn = document.getElementById('loginBtn');
+        
+        if (!fullName || !secret) {
+          msgDiv.className = "error";
+          msgDiv.innerText = "נא להזין שם מלא וקוד אישי או תעודת זהות.";
+          return;
+        }
+
+        msgDiv.className = "loading-msg";
+        msgDiv.innerText = "מתחבר למערכת, אנא המתן...";
+        btn.disabled = true;
+
+        // קריאה לפונקציה בשרת (Code.gs)
+        google.script.run
+          .withSuccessHandler(function(response) {
+            if (response.success) {
+              msgDiv.style.color = "#2ecc71";
+              msgDiv.innerText = "התחברות הצליחה! טוען נתונים...";
+              
+              // שמירת מזהה המשתמש שאומת בשרת כדי שהדשבורד יידע את מי לטעון
+              sessionStorage.setItem('currentUserId', response.id);
+              sessionStorage.setItem('currentUserName', response.name);
+              
+              // הטריק שמחליף את המסך: כותב מחדש את הדף עם ה-HTML שהגיע מהשרת (מורה או תלמיד)
+              setTimeout(function() {
+                document.open();
+                document.write(response.html);
+                document.close();
+              }, 500);
+
+            } else {
+              btn.disabled = false;
+              msgDiv.className = "error";
+              msgDiv.innerText = response.message;
+            }
+          })
+          .withFailureHandler(function(error) {
+            btn.disabled = false;
+            msgDiv.className = "error";
+            msgDiv.innerText = "שגיאת תקשורת: " + error.message;
+          })
+          .verifyLogin(currentRole, fullName, secret);
+      }
+      
+      // מאפשר לחיצה על "Enter" כדי להתחבר
+      document.getElementById("fullName").addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          document.getElementById("loginSecret").focus();
+        }
+      });
+      document.getElementById("loginSecret").addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          handleLogin();
+        }
+      });
+    </script>
+  </body>
+</html>

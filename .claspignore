@@ -1,0 +1,11 @@
+**/**
+!appsscript.json
+!*.js
+!*.gs
+!*.html
+.claspignore
+.clasp.json
+tools/**
+_remote*/
+*.xlsx
+outputs/**

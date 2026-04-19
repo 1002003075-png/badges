@@ -1,0 +1,665 @@
+<style>
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f4f4f9; text-align: right; margin: 0; padding: 20px; direction: rtl; }
+  .header { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;}
+  .header h1 { margin: 0; color: #2c3e50; }
+  
+  .controls { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+  input[type="text"] { padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; width: 250px; }
+  select { padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 15px; min-width: 160px; background: #fff; }
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-group label { font-size: 12px; color: #475569; font-weight: 700; }
+  button { background: #3498db; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.3s; }
+  button:hover { background: #2980b9; }
+  .btn-save { background: #2ecc71; }
+  .btn-save:hover { background: #27ae60; }
+  .btn-logout { background: #e74c3c; }
+  .rec-btn { background: #9b59b6; }
+  .rec-btn:hover { background: #8e44ad; }
+
+  /* עיצוב לאזור סריקת המבחנים / המלצות */
+  .recommendations-section { background: #fff8e1; padding: 20px; border-radius: 15px; border: 2px dashed #f1c40f; margin-bottom: 20px; display: none; }
+  .rec-table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; text-align: right; }
+  .rec-table th, .rec-table td { padding: 12px; border: 1px solid #ddd; }
+  .rec-table th { background-color: #f1c40f; color: #333; }
+  .action-buttons { margin-top: 15px; display: flex; gap: 10px; }
+  .btn-pending-action { background: #e67e22; }
+  .btn-pending-action:hover { background: #d35400; }
+
+  .badge-report-section { background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); margin-bottom: 20px; }
+  .badge-report-title { color: #1f2937; margin: 0 0 16px; font-size: 21px; }
+  .report-grid { display: grid; grid-template-columns: repeat(5, minmax(140px, 1fr)); gap: 12px; align-items: end; }
+  .report-grid select[multiple] { min-height: 112px; }
+  .report-hint { margin: 8px 0 0; color: #64748b; font-size: 12px; }
+  .report-actions { display: flex; gap: 10px; align-items: center; }
+  .report-summary { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .summary-chip { padding: 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+  .chip-total { background: #e2e8f0; color: #334155; }
+  .chip-earned { background: #dcfce7; color: #166534; }
+  .chip-pending { background: #ffedd5; color: #9a3412; }
+  .chip-missing { background: #fee2e2; color: #991b1b; }
+  .coverage-table { width: 100%; border-collapse: collapse; margin-top: 14px; background: white; text-align: right; }
+  .coverage-table th, .coverage-table td { padding: 10px; border: 1px solid #e2e8f0; }
+  .coverage-table th { background: #f8fafc; color: #334155; }
+  .status-earned { color: #166534; font-weight: 700; }
+  .status-pending { color: #9a3412; font-weight: 700; }
+  .status-missing { color: #991b1b; font-weight: 700; }
+
+  .category-section { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); margin-bottom: 20px; }
+  .category-title { color: #2c3e50; font-size: 22px; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-top: 0; margin-bottom: 20px; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 15px; }
+  
+  /* עיצוב התגים למורה */
+  .badge-item { 
+    width: 100px; padding: 10px; border-radius: 12px; text-align: center; cursor: pointer;
+    transition: all 0.3s ease; display: flex; flex-direction: column; align-items: center;
+    border: 3px solid transparent; background: #fdfdfd;
+  }
+  .badge-item img { width: 70px; height: 70px; object-fit: contain; margin-bottom: 8px; }
+  .badge-name { font-size: 13px; font-weight: 600; color: #333; line-height: 1.1; }
+  .badge-level { font-size: 11px; color: #475569; background: #e2e8f0; border-radius: 10px; padding: 2px 6px; margin-top: 6px; }
+
+  /* תג שהושג */
+  .badge-earned { border-color: #ffd700; box-shadow: 0 0 15px rgba(255, 215, 0, 0.6); cursor: default; }
+  .badge-earned::after { content: "⭐ הושג"; font-size: 12px; color: #d4af37; font-weight: bold; margin-top: 5px; }
+
+  /* תג בהמתנה (חסרה משימה) */
+  .badge-pending { border-color: #e67e22; box-shadow: 0 0 10px rgba(230, 126, 34, 0.5); }
+  .badge-pending::after { content: "⏳ בהמתנה"; font-size: 12px; color: #e67e22; font-weight: bold; margin-top: 5px; }
+
+  /* תג שאין לתלמיד */
+  .badge-unearned { filter: grayscale(100%); opacity: 0.5; }
+  .badge-unearned:hover { opacity: 0.8; transform: translateY(-3px); }
+
+  /* תג שנבחר להענקה עכשיו */
+  .badge-selected { filter: grayscale(0%); opacity: 1; border-color: #3498db; transform: scale(1.05); background: #ebf5fb; }
+  .badge-selected::after { content: "➕ יוענק"; font-size: 12px; color: #3498db; font-weight: bold; margin-top: 5px; }
+
+  @media (max-width: 980px) {
+    .report-grid { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+  }
+
+</style>
+
+<div class="header">
+  <h1>דשבורד מורה 🧑‍🏫</h1>
+  <div class="controls">
+    <button class="rec-btn" onclick="fetchRecommendations()">🔍 סרוק מבחנים אוטומטית</button>
+    <div class="filter-group">
+      <label for="classFilter">סינון כיתת תלמיד</label>
+      <select id="classFilter" onchange="onClassFilterChanged()">
+        <option value="">כל הכיתות</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="badgeLevelFilter">סינון רמת תג</label>
+      <select id="badgeLevelFilter" onchange="onBadgeLevelFilterChanged()">
+        <option value="">כל הרמות</option>
+      </select>
+    </div>
+    <input type="text" id="studentSearch" list="studentsList" placeholder="או חפש תלמיד ידנית..." onchange="loadStudentBadges()">
+    <datalist id="studentsList"></datalist>
+    <button class="btn-save" onclick="saveSelectedBadges()">שמור שינויים לתלמיד</button>
+    <button class="btn-logout" onclick="logout()">יציאה</button>
+  </div>
+</div>
+
+<div class="badge-report-section">
+  <h2 class="badge-report-title">מיפוי תלמידים לפי תג</h2>
+  <div class="report-grid">
+    <div class="filter-group">
+      <label for="reportDomainFilter">תחום תג</label>
+      <select id="reportDomainFilter" onchange="onReportDomainChanged()">
+        <option value="">כל התחומים</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="reportBadgeFilter">בחר תג</label>
+      <select id="reportBadgeFilter">
+        <option value="">בחר תג...</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="reportLayerFilter">שכבות (רב-בחירה)</label>
+      <select id="reportLayerFilter" multiple></select>
+    </div>
+    <div class="filter-group">
+      <label for="reportClassFilter">כיתות (רב-בחירה)</label>
+      <select id="reportClassFilter" multiple></select>
+    </div>
+    <div class="report-actions">
+      <button class="btn-save" onclick="runBadgeCoverageReport()">הצג מצב תג</button>
+      <button onclick="clearBadgeCoverageFilters()">נקה סינונים</button>
+    </div>
+  </div>
+  <p class="report-hint">לבחירה מרובה השתמשו ב-Ctrl (או Cmd במק).</p>
+  <div id="coverage-summary" class="report-summary"></div>
+  <table class="coverage-table">
+    <thead>
+      <tr>
+        <th>שם התלמיד</th>
+        <th>ת.ז</th>
+        <th>שכבה</th>
+        <th>כיתה</th>
+        <th>סטטוס תג</th>
+      </tr>
+    </thead>
+    <tbody id="coverage-tbody">
+      <tr><td colspan="5" style="text-align:center; color:#64748b;">בחר תג והפעל סינון כדי לראות תמונת מצב.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="recommendations-section" id="recommendations-container">
+  <h2 style="color: #d35400; margin-top: 0;">🔔 ממתינים לאישור (עברו מבחן בציון הסף)</h2>
+  <p>סמן תלמידים ובחר האם להעניק להם את התג מיד, או לסמן כ"ממתינים" במידה וחסרה להם משימת השלמה.</p>
+  <table class="rec-table">
+    <thead>
+      <tr>
+        <th>בחירה</th>
+        <th>שם התלמיד</th>
+        <th>ת.ז</th>
+        <th>ציון</th>
+        <th>מקור המבחן</th>
+        <th>תג מוצע</th> </tr>
+    </thead>
+    <tbody id="rec-tbody"></tbody>
+  </table>
+  <div class="action-buttons">
+    <button id="btn-approve" class="btn-save" onclick="processSelected('approve')">⭐ אשר והענק תג למסומנים</button>
+    <button id="btn-pending" class="btn-pending-action" onclick="processSelected('pending')">⏳ סמן כ"ממתינים למשימה"</button>
+  </div>
+</div>
+
+<div id="teacher-board">
+  <h3 style="text-align:center; color:#7f8c8d; margin-top: 50px;">אנא בחר תלמיד או סרוק מבחנים.</h3>
+</div>
+
+<script>
+  let serverData = null;
+  let currentStudentId = null;
+  let badgesToAssign = new Set();
+  let currentPendingRecommendations = [];
+  let allStudents = [];
+  let allBadges = [];
+  let filteredStudents = [];
+  let currentStudentSnapshot = null;
+
+  window.onload = function() {
+    google.script.run.withSuccessHandler(function(data) {
+      serverData = data;
+      allStudents = data.students || [];
+      allBadges = data.badges || [];
+      populateClassFilter(allStudents);
+      populateBadgeLevelFilter(allBadges);
+      populateReportDomainFilter(allBadges);
+      refreshReportBadgeFilter();
+      populateReportLayerFilter(allStudents);
+      populateReportClassFilter(allStudents);
+      refreshStudentDatalist();
+    }).getFullDashboardData(null);
+  };
+
+  function populateReportDomainFilter(badges) {
+    var filter = document.getElementById('reportDomainFilter');
+    filter.innerHTML = '<option value="">כל התחומים</option>';
+    var domains = {};
+    badges.forEach(function(badge) {
+      var category = (badge.category || '').trim() || 'כללי';
+      domains[category] = true;
+    });
+    Object.keys(domains).sort().forEach(function(domain) {
+      var option = document.createElement('option');
+      option.value = domain;
+      option.innerText = domain;
+      filter.appendChild(option);
+    });
+  }
+
+  function refreshReportBadgeFilter() {
+    var domain = document.getElementById('reportDomainFilter').value;
+    var select = document.getElementById('reportBadgeFilter');
+    var previous = select.value;
+    select.innerHTML = '<option value="">בחר תג...</option>';
+
+    allBadges
+      .filter(function(badge) {
+        if (!domain) return true;
+        return (badge.category || 'כללי') === domain;
+      })
+      .sort(function(a, b) {
+        return (a.name || '').localeCompare((b.name || ''), 'he');
+      })
+      .forEach(function(badge) {
+        var option = document.createElement('option');
+        option.value = badge.id;
+        var levelText = (badge.level || '').trim();
+        option.innerText = badge.name + (levelText ? ' (' + levelText + ')' : '');
+        select.appendChild(option);
+      });
+
+    if (previous) {
+      var hasPrevious = Array.from(select.options).some(function(opt) { return opt.value === previous; });
+      if (hasPrevious) select.value = previous;
+    }
+  }
+
+  function populateReportLayerFilter(students) {
+    var select = document.getElementById('reportLayerFilter');
+    select.innerHTML = '';
+    var layers = {};
+    students.forEach(function(student) {
+      var layer = extractLayer(student.className);
+      if (layer) layers[layer] = true;
+    });
+    Object.keys(layers).sort().forEach(function(layer) {
+      var option = document.createElement('option');
+      option.value = layer;
+      option.innerText = layer;
+      select.appendChild(option);
+    });
+  }
+
+  function populateReportClassFilter(students) {
+    var select = document.getElementById('reportClassFilter');
+    select.innerHTML = '';
+    var classes = {};
+    students.forEach(function(student) {
+      var className = (student.className || '').trim();
+      if (className) classes[className] = true;
+    });
+    Object.keys(classes).sort().forEach(function(className) {
+      var option = document.createElement('option');
+      option.value = className;
+      option.innerText = className;
+      select.appendChild(option);
+    });
+  }
+
+  function onReportDomainChanged() {
+    refreshReportBadgeFilter();
+  }
+
+  function populateClassFilter(students) {
+    var filter = document.getElementById('classFilter');
+    filter.innerHTML = '<option value="">כל הכיתות</option>';
+    var classes = {};
+    students.forEach(function(s) {
+      var className = (s.className || '').trim();
+      if (className) classes[className] = true;
+    });
+    Object.keys(classes).sort().forEach(function(className) {
+      var option = document.createElement('option');
+      option.value = className;
+      option.innerText = className;
+      filter.appendChild(option);
+    });
+  }
+
+  function populateBadgeLevelFilter(badges) {
+    var filter = document.getElementById('badgeLevelFilter');
+    filter.innerHTML = '<option value="">כל הרמות</option>';
+    var levels = {};
+    badges.forEach(function(badge) {
+      var level = (badge.level || '').trim();
+      levels[level || '__empty__'] = true;
+    });
+    Object.keys(levels).sort().forEach(function(levelKey) {
+      var option = document.createElement('option');
+      option.value = levelKey;
+      option.innerText = levelKey === '__empty__' ? 'ללא רמה' : levelKey;
+      filter.appendChild(option);
+    });
+  }
+
+  function refreshStudentDatalist() {
+    var selectedClass = document.getElementById('classFilter').value;
+    filteredStudents = allStudents.filter(function(student) {
+      if (!selectedClass) return true;
+      return (student.className || '') === selectedClass;
+    });
+
+    var datalist = document.getElementById('studentsList');
+    datalist.innerHTML = '';
+    filteredStudents.forEach(function(student) {
+      var option = document.createElement('option');
+      option.value = student.id;
+      option.innerText = student.name + " (" + student.className + ")";
+      datalist.appendChild(option);
+    });
+  }
+
+  function onClassFilterChanged() {
+    refreshStudentDatalist();
+    var currentInput = normalizeId(document.getElementById('studentSearch').value.trim());
+    if (!currentInput) return;
+    var stillVisible = filteredStudents.some(function(student) {
+      return normalizeId(student.id) === currentInput;
+    });
+    if (!stillVisible) {
+      currentStudentId = null;
+      currentStudentSnapshot = null;
+      badgesToAssign.clear();
+      document.getElementById('studentSearch').value = '';
+      document.getElementById('teacher-board').innerHTML = "<h3 style='text-align:center; color:#7f8c8d; margin-top: 50px;'>בחר תלמיד מהכיתה המסוננת.</h3>";
+    }
+  }
+
+  function onBadgeLevelFilterChanged() {
+    badgesToAssign.clear();
+    if (!currentStudentSnapshot) return;
+    renderTeacherBoard(currentStudentSnapshot.earnedIds, currentStudentSnapshot.pendingIds, currentStudentSnapshot.studentName, currentStudentSnapshot.studentClass);
+  }
+
+  // --- לוגיקת סורק המבחנים ---
+  function fetchRecommendations() {
+    var btn = document.querySelector('.rec-btn');
+    btn.innerText = "סורק נתונים...";
+    btn.disabled = true;
+
+    google.script.run
+      .withSuccessHandler(function(response) {
+        btn.innerText = "🔍 סרוק מבחנים אוטומטית";
+        btn.disabled = false;
+        
+        if (!response.success) { alert(response.message); return; }
+
+        currentPendingRecommendations = response.recommendations;
+        var container = document.getElementById('recommendations-container');
+        var tbody = document.getElementById('rec-tbody');
+        tbody.innerHTML = "";
+
+        if (currentPendingRecommendations.length === 0) {
+          alert("אין תלמידים חדשים שעברו מבחן וטרם קיבלו התייחסות.");
+          container.style.display = 'none';
+          return;
+        }
+
+        currentPendingRecommendations.forEach(function(rec, index) {
+          var tr = document.createElement('tr');
+          // הוספנו כאן את rec.badgeName
+          tr.innerHTML = `
+            <td><input type="checkbox" id="rec_${index}" style="width:20px; height:20px;"></td>
+            <td><strong>${rec.name}</strong></td>
+            <td>${rec.id}</td>
+            <td style="color:green; font-weight:bold;">${rec.grade}</td>
+            <td style="font-size: 13px; color: #7f8c8d;">${rec.testName}</td>
+            <td style="color: #2980b9; font-weight: bold; background: #ebf5fb;">${rec.badgeName}</td> 
+          `;
+          tbody.appendChild(tr);
+        });
+        container.style.display = 'block';
+      })
+      .getPendingBadgeApprovals();
+  }
+
+  function processSelected(actionType) {
+    var groups = {};
+    var count = 0;
+    
+    currentPendingRecommendations.forEach(function(rec, index) {
+      var cb = document.getElementById('rec_' + index);
+      if (cb && cb.checked) {
+        if (!groups[rec.badgeIdToAward]) groups[rec.badgeIdToAward] = [];
+        groups[rec.badgeIdToAward].push(rec.id);
+        count++;
+      }
+    });
+
+    if (count === 0) { alert("נא לסמן לפחות תלמיד אחד."); return; }
+
+    document.getElementById('btn-approve').disabled = true;
+    document.getElementById('btn-pending').disabled = true;
+
+    var badgesToProcess = Object.keys(groups);
+    var completed = 0;
+
+    badgesToProcess.forEach(function(badgeId) {
+      google.script.run
+        .withSuccessHandler(function() {
+          completed++;
+          if (completed === badgesToProcess.length) {
+            alert("הפעולה בוצעה בהצלחה!");
+            document.getElementById('recommendations-container').style.display = 'none';
+            document.getElementById('btn-approve').disabled = false;
+            document.getElementById('btn-pending').disabled = false;
+            fetchRecommendations(); // ריענון הרשימה להעלמת אלו שטופלו
+          }
+        })
+        .processRecommendations(actionType, badgeId, groups[badgeId]);
+    });
+  }
+
+  // --- לוגיקת תלמיד בודד (החיפוש הרגיל) ---
+  function loadStudentBadges() {
+    var searchId = document.getElementById('studentSearch').value.trim();
+    if (!searchId) return;
+    var searchKey = normalizeId(searchId);
+    var existsInFilter = filteredStudents.some(function(student) {
+      return normalizeId(student.id) === searchKey;
+    });
+    if (!existsInFilter) {
+      document.getElementById('teacher-board').innerHTML = "<h3 style='color:#b91c1c; text-align:center;'>התלמיד לא נמצא במסגרת הסינון לפי כיתה.</h3>";
+      return;
+    }
+    
+    document.getElementById('teacher-board').innerHTML = "<h3 style='text-align:center;'>טוען נתונים...</h3>";
+    badgesToAssign.clear(); 
+    currentStudentId = searchId;
+
+    google.script.run.withSuccessHandler(function(data) {
+      currentStudentSnapshot = data;
+      renderTeacherBoard(data.earnedIds, data.pendingIds, data.studentName, data.studentClass);
+    }).getFullDashboardData(searchId);
+  }
+
+  function renderTeacherBoard(earnedIds, pendingIds, studentName, studentClass) {
+    if (!studentName) {
+      document.getElementById('teacher-board').innerHTML = "<h3 style='color:red; text-align:center;'>תלמיד לא נמצא.</h3>";
+      return;
+    }
+
+    var board = document.getElementById('teacher-board');
+    board.innerHTML = `<h2 style="color:#2c3e50; text-align:center; margin-bottom:30px;">התגים של: ${studentName} (${studentClass || "ללא כיתה"})</h2>`;
+    
+    var earnedSet = new Set(earnedIds);
+    var pendingSet = new Set(pendingIds);
+    var groupedBadges = {};
+    var levelFilter = document.getElementById('badgeLevelFilter').value;
+    
+    serverData.badges.forEach(b => {
+      var levelValue = (b.level || '').trim();
+      var levelKey = levelValue || '__empty__';
+      if (levelFilter && levelFilter !== levelKey) return;
+      if (!groupedBadges[b.category]) groupedBadges[b.category] = [];
+      groupedBadges[b.category].push(b);
+    });
+
+    var categories = Object.keys(groupedBadges);
+    if (categories.length === 0) {
+      board.innerHTML += "<h3 style='text-align:center; color:#64748b;'>אין תגים להצגה עבור רמת התג שנבחרה.</h3>";
+      return;
+    }
+
+    for (var category in groupedBadges) {
+      var section = document.createElement('div');
+      section.className = 'category-section';
+      section.innerHTML = `<h3 class="category-title">${category}</h3>`;
+      var row = document.createElement('div');
+      row.className = 'badge-row';
+
+      groupedBadges[category].forEach(badge => {
+        var statusClass = 'badge-unearned';
+        if (earnedSet.has(badge.id.toString())) statusClass = 'badge-earned';
+        else if (pendingSet.has(badge.id.toString())) statusClass = 'badge-pending';
+
+        var safeUrl = getSafeUrl(badge.imgUrl);
+        
+        row.innerHTML += `
+          <div class="badge-item ${statusClass}" onclick="toggleBadge(this, '${badge.id}')" data-orig-class="${statusClass}">
+            <img src="${safeUrl}" onerror="this.src='https://via.placeholder.com/90'">
+            <div class="badge-name">${badge.name}</div>
+            <div class="badge-level">${badge.level || 'ללא רמה'}</div>
+          </div>
+        `;
+      });
+      section.appendChild(row);
+      board.appendChild(section);
+    }
+  }
+
+  function toggleBadge(element, badgeId) {
+    if (element.classList.contains('badge-earned')) return; // אי אפשר לבטל תג שכבר הושג במלואו
+
+    if (element.classList.contains('badge-unearned') || element.classList.contains('badge-pending')) {
+      element.className = 'badge-item badge-selected';
+      badgesToAssign.add(badgeId);
+    } else if (element.classList.contains('badge-selected')) {
+      // חזרה למצב המקורי (אפור או המתנה)
+      element.className = 'badge-item ' + element.getAttribute('data-orig-class');
+      badgesToAssign.delete(badgeId);
+    }
+  }
+
+  function saveSelectedBadges() {
+    if (badgesToAssign.size === 0) { alert("לא נבחרו תגים חדשים."); return; }
+    
+    var btn = document.querySelector('.btn-save');
+    btn.innerText = "שומר..."; btn.disabled = true;
+
+    var badgesArray = Array.from(badgesToAssign);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        alert(res.message);
+        btn.innerText = "שמור שינויים לתלמיד"; btn.disabled = false;
+        loadStudentBadges(); 
+      })
+      .assignMultipleBadgesToStudent(currentStudentId, badgesArray);
+  }
+
+  function runBadgeCoverageReport() {
+    var badgeId = document.getElementById('reportBadgeFilter').value;
+    if (!badgeId) {
+      alert('נא לבחור תג.');
+      return;
+    }
+    var layers = getSelectedValues('reportLayerFilter');
+    var classes = getSelectedValues('reportClassFilter');
+    var tbody = document.getElementById('coverage-tbody');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b;">טוען נתונים...</td></tr>';
+    document.getElementById('coverage-summary').innerHTML = '';
+
+    google.script.run
+      .withSuccessHandler(function(response) {
+        if (!response.success) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#b91c1c;">' + response.message + '</td></tr>';
+          return;
+        }
+        renderCoverageSummary(response);
+        renderCoverageRows(response.rows || []);
+      })
+      .withFailureHandler(function(error) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#b91c1c;">שגיאה בטעינת דוח: ' + error.message + '</td></tr>';
+      })
+      .getBadgeCoverageReport(badgeId, layers, classes);
+  }
+
+  function clearBadgeCoverageFilters() {
+    document.getElementById('reportDomainFilter').value = '';
+    refreshReportBadgeFilter();
+    clearMultiSelect('reportLayerFilter');
+    clearMultiSelect('reportClassFilter');
+    document.getElementById('coverage-summary').innerHTML = '';
+    document.getElementById('coverage-tbody').innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b;">בחר תג והפעל סינון כדי לראות תמונת מצב.</td></tr>';
+  }
+
+  function renderCoverageSummary(response) {
+    var badgeName = response.badge && response.badge.name ? response.badge.name : 'תג';
+    var badgeCategory = response.badge && response.badge.category ? response.badge.category : 'כללי';
+    var badgeLevel = response.badge && response.badge.level ? response.badge.level : 'ללא רמה';
+    var counts = response.counts || { total: 0, earned: 0, pending: 0, notEarned: 0 };
+    var summary = document.getElementById('coverage-summary');
+    summary.innerHTML =
+      '<span class="summary-chip chip-total">תג: ' + badgeName + ' · ' + badgeCategory + ' · ' + badgeLevel + '</span>' +
+      '<span class="summary-chip chip-total">סה"כ: ' + counts.total + '</span>' +
+      '<span class="summary-chip chip-earned">זכו: ' + counts.earned + '</span>' +
+      '<span class="summary-chip chip-pending">בהמתנה: ' + counts.pending + '</span>' +
+      '<span class="summary-chip chip-missing">לא זכו: ' + counts.notEarned + '</span>';
+  }
+
+  function renderCoverageRows(rows) {
+    var tbody = document.getElementById('coverage-tbody');
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b;">אין תלמידים שתואמים לסינון שנבחר.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    rows.forEach(function(row) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(row.name) + '</td>' +
+        '<td>' + escapeHtml(row.id) + '</td>' +
+        '<td>' + escapeHtml(row.layer || '') + '</td>' +
+        '<td>' + escapeHtml(row.className || '') + '</td>' +
+        '<td class="' + coverageStatusClass(row.status) + '">' + coverageStatusText(row.status) + '</td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function coverageStatusText(status) {
+    if (status === 'earned') return 'זכה בתג';
+    if (status === 'pending') return 'בהמתנה';
+    return 'לא זכה';
+  }
+
+  function coverageStatusClass(status) {
+    if (status === 'earned') return 'status-earned';
+    if (status === 'pending') return 'status-pending';
+    return 'status-missing';
+  }
+
+  function getSelectedValues(selectId) {
+    var select = document.getElementById(selectId);
+    return Array.from(select.options)
+      .filter(function(option) { return option.selected; })
+      .map(function(option) { return option.value; });
+  }
+
+  function clearMultiSelect(selectId) {
+    var select = document.getElementById(selectId);
+    Array.from(select.options).forEach(function(option) { option.selected = false; });
+  }
+
+  function extractLayer(className) {
+    var text = (className || '').toString().replace(/\s+/g, ' ').trim();
+    if (!text) return '';
+    var digitMatch = text.match(/כיתה\s*(\d{1,2})/);
+    if (digitMatch) return 'כיתה ' + digitMatch[1];
+    var letterMatch = text.match(/כיתה\s*([א-ת]{1,2})/);
+    if (!letterMatch) return '';
+    return letterMatch[1].length === 1 ? "כיתה " + letterMatch[1] + "'" : 'כיתה ' + letterMatch[1];
+  }
+
+  function escapeHtml(value) {
+    return (value || '').toString()
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getSafeUrl(url) {
+    if (!url) return '';
+    var match = url.match(/id=([a-zA-Z0-9_-]+)/);
+    return match ? 'https://drive.google.com/thumbnail?id=' + match[1] + '&sz=w1000' : url;
+  }
+
+  function normalizeId(value) {
+    return (value || '').toString().trim().replace(/\s+/g, '').replace(/\.0+$/, '');
+  }
+
+  function logout() {
+    sessionStorage.clear();
+    window.location.href = window.location.href.split('?')[0]; 
+  }
+</script>

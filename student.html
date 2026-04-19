@@ -1,0 +1,364 @@
+<style>
+  /* ==========================================
+     עיצוב כללי ופריסה
+     ========================================== */
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; text-align: right; margin: 0; padding: 20px; direction: rtl; }
+  #badges-container { max-width: 1300px; margin: 0 auto; text-align: right; }
+  .header { margin-bottom: 20px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); text-align: center; }
+  .header h1 { margin-top: 0; color: #2c3e50; }
+  
+  .split-layout { display: flex; gap: 40px; align-items: flex-start; }
+  .badges-side { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+  
+  /* ==========================================
+     אזור המפה הגדולה (צד שמאל)
+     ========================================== */
+  .image-side { flex: 1; position: sticky; top: 20px; display: flex; flex-direction: column; align-items: center; }
+  .main-board-image { width: 100%; max-height: 75vh; object-fit: contain; border-radius: 15px; box-shadow: 0 8px 16px rgba(0,0,0,0.15); cursor: zoom-in; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .main-board-image:hover { transform: scale(1.02); box-shadow: 0 12px 24px rgba(0,0,0,0.2); }
+  
+  .image-hint { color: white; background-color: #3498db; font-size: 16px; font-weight: bold; margin-top: 15px; padding: 10px 25px; border-radius: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); cursor: pointer; transition: 0.3s; border: none; }
+  .image-hint:hover { background-color: #2980b9; transform: translateY(-2px); }
+
+  /* ==========================================
+     עיצוב קטגוריות ותגים אישיים
+     ========================================== */
+  .category-section { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+  .category-title { color: #2c3e50; font-size: 22px; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-top: 0; margin-bottom: 20px; }
+  .track-section { margin-bottom: 14px; }
+  .track-title { color: #334155; font-size: 16px; margin: 0 0 10px; font-weight: 700; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 15px; }
+  
+  .badge-card { background: #fdfdfd; padding: 15px; border-radius: 12px; width: 130px; position: relative; display: flex; flex-direction: column; align-items: center; border: 2px solid #cbd5e1; box-shadow: 0 4px 8px rgba(148, 163, 184, 0.18); text-align: center; cursor: zoom-in; transition: transform 0.2s; }
+  .badge-card:hover { transform: scale(1.05); }
+  .badge-card img { width: 80px; height: 80px; object-fit: contain; margin-bottom: 10px; }
+  .badge-name { font-size: 14px; font-weight: 600; color: #333; line-height: 1.2; }
+  .badge-meta { color: #475569; font-size: 11px; margin-top: 6px; background: #e2e8f0; border-radius: 10px; padding: 2px 8px; }
+  .badge-status { font-size: 11px; font-weight: 700; margin-top: 6px; border-radius: 10px; padding: 2px 8px; }
+
+  .badge-earned { border-color: #f59e0b; box-shadow: 0 4px 8px rgba(245, 158, 11, 0.2); }
+  .badge-earned .badge-status { color: #92400e; background: #fde68a; }
+  .badge-earned::after { content: "⭐"; position: absolute; top: 5px; right: 5px; font-size: 18px; }
+
+  .badge-pending { border-color: #f59e0b; box-shadow: 0 4px 8px rgba(245, 158, 11, 0.2); }
+  .badge-pending .badge-status { color: #b45309; background: #fed7aa; }
+  .badge-pending::after { content: "⏳"; position: absolute; top: 5px; right: 5px; font-size: 18px; }
+
+  .badge-open { border-color: #22c55e; box-shadow: 0 4px 8px rgba(34, 197, 94, 0.2); }
+  .badge-open .badge-status { color: #166534; background: #bbf7d0; }
+
+  .badge-locked { border-color: #94a3b8; box-shadow: 0 4px 8px rgba(148, 163, 184, 0.2); opacity: 0.78; }
+  .badge-locked .badge-status { color: #334155; background: #e2e8f0; }
+
+  .badge-enrichment { border-color: #8b5cf6; box-shadow: 0 4px 8px rgba(139, 92, 246, 0.2); }
+  .badge-enrichment .badge-status { color: #5b21b6; background: #ede9fe; }
+
+  @media (max-width: 800px) { .split-layout { flex-direction: column-reverse; } .image-side { position: static; margin-bottom: 30px; } }
+
+  /* ==========================================
+     מודל זום למפה המלאה (מהקוד המקורי שלך!)
+     ========================================== */
+  #image-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); z-index: 9999; flex-direction: column; direction: rtl; }
+  .modal-toolbar { background: #1e293b; padding: 15px 20px; display: flex; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); flex-wrap: wrap; gap: 10px; }
+  .modal-btn { background: #3b82f6; color: white; border: none; padding: 10px 20px; font-size: 18px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+  .modal-btn:hover { background: #2563eb; }
+  .close-btn { background: #ef4444; margin-right: auto; }
+  .close-btn:hover { background: #dc2626; }
+  .reset-btn { background: #64748b; }
+  .reset-btn:hover { background: #475569; }
+  #zoom-val { color: white; font-size: 20px; font-weight: bold; min-width: 60px; text-align: center; }
+
+  .modal-content { flex: 1; overflow: auto; display: flex; padding: 20px; box-sizing: border-box; }
+  #img-wrapper { margin: auto; }
+  #modal-img { display: block; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 90vw; max-height: 80vh; width: auto; height: auto; transition: width 0.2s ease, max-width 0.2s ease, max-height 0.2s ease; }
+
+  /* ==========================================
+     מודל נפרד לחלוטין ללחיצה על תג בודד
+     ========================================== */
+  #badgeModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 10000; justify-content: center; align-items: center; flex-direction: column; backdrop-filter: blur(5px); }
+  #badgeModalImg { max-width: 80%; max-height: 50vh; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); border: 3px solid white; }
+  #badgeModalTitle { color: white; font-size: 28px; margin-bottom: 20px; font-weight: bold; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+  #badgeModalStatus { font-size: 18px; margin-bottom: 20px; font-weight: bold; }
+  .close-btn-badge { margin-top: 25px; padding: 10px 25px; background: #e74c3c; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 18px; transition: 0.3s; }
+  .close-btn-badge:hover { background: #c0392b; }
+</style>
+
+<div id="badges-container">
+  <div class="header">
+    <h1 id="welcome-msg">טוען את הנתונים שלך...</h1>
+    <button onclick="logout()" style="width: 150px; background-color: #e74c3c; color: white; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px;">יציאה</button>
+  </div>
+  
+  <div class="split-layout">
+    <div class="badges-side" id="categories-content">
+      <div style="text-align: center; font-size: 24px; color: #3498db; margin-top: 50px;">טוען נתונים, אנא המתן... ⏳</div>
+    </div>
+    
+    <div class="image-side">
+      <img id="main-image-element" class="main-board-image" src="" alt="לוח התגים המלא" onclick="openImageViewer()">
+      <button class="image-hint" onclick="openImageViewer()">🔍 פתח מפה להגדלה וזום</button>
+    </div>
+  </div>
+</div>
+
+<div id="image-modal">
+  <div class="modal-toolbar">
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button class="modal-btn" onclick="zoomImage(0.5)" title="הגדל">+</button>
+      <span id="zoom-val">100%</span>
+      <button class="modal-btn" onclick="zoomImage(-0.5)" title="הקטן">-</button>
+      <button class="modal-btn reset-btn" onclick="resetZoom()">איפוס</button>
+    </div>
+    <button class="modal-btn close-btn" onclick="closeImageViewer()">✖ חזור</button>
+  </div>
+  <div class="modal-content" id="modal-content">
+    <div id="img-wrapper">
+      <img id="modal-img" src="" alt="תמונה מוגדלת">
+    </div>
+  </div>
+</div>
+
+<div id="badgeModal" onclick="closeBadgeModal()">
+  <h2 id="badgeModalTitle"></h2>
+  <div id="badgeModalStatus"></div>
+  <img id="badgeModalImg" src="" onclick="event.stopPropagation()">
+  <button class="close-btn-badge" onclick="closeBadgeModal()">סגור תצוגה</button>
+</div>
+
+<script>
+  let serverData = null;
+  let currentZoom = 1;
+
+  window.onload = function() {
+    var userId = sessionStorage.getItem('currentUserId');
+    if (!userId) { alert("שגיאת התחברות. אנא התחבר מחדש."); logout(); return; }
+    
+    google.script.run
+      .withSuccessHandler(function(data) {
+        serverData = data; 
+        renderStudentBadges(data);
+      })
+      .withFailureHandler(function(err){ alert("שגיאה בטעינת נתונים: " + err); })
+      .getFullDashboardData(userId);
+  };
+
+  // מנגנון ה-Thumbnail של גוגל כדי למנוע חסימה
+  function getPreviewImageUrl(url) {
+    if (!url) return '';
+    var strUrl = url.toString();
+    var match = strUrl.match(/id=([a-zA-Z0-9_-]+)/);
+    if (match && match[1]) {
+      return 'https://drive.google.com/thumbnail?id=' + match[1] + '&sz=w1000';
+    }
+    return strUrl;
+  }
+
+  // פונקציית טעינת התגים למסך
+  function renderStudentBadges(data) {
+    document.getElementById('welcome-msg').innerText = "שלום " + data.studentName + " (" + (data.studentClass || "ללא כיתה") + ") - אלו התגים שלך!";
+    document.getElementById('main-image-element').src = getPreviewImageUrl(data.mainImage);
+    
+    var container = document.getElementById('categories-content');
+    container.innerHTML = "";
+
+    var earnedSet = new Set(data.earnedIds);
+    var pendingSet = new Set(data.pendingIds);
+
+    if (!data.badges || data.badges.length === 0) {
+      container.innerHTML = `<div class="category-section" style="text-align: center;"><h3 style="color: #7f8c8d;">לא נמצאו תגים להצגה.</h3></div>`;
+      return;
+    }
+
+    var studentGrade = extractGradeNumber(data.studentClass);
+    var groupedBadges = {};
+    data.badges.forEach(function(badge) {
+      var category = badge.category || "כללי";
+      if (!groupedBadges[category]) {
+        groupedBadges[category] = { now: [], enrichment: [], future: [] };
+      }
+      var track = getBadgeTrack(badge.level, studentGrade);
+      groupedBadges[category][track].push(badge);
+    });
+
+    for (var category in groupedBadges) {
+      var section = document.createElement('div');
+      section.className = 'category-section';
+      section.innerHTML = `<h3 class="category-title">${category}</h3>`;
+
+      appendTrack(section, "מומלץ עכשיו", groupedBadges[category].now, earnedSet, pendingSet, "now");
+      appendTrack(section, "העשרה", groupedBadges[category].enrichment, earnedSet, pendingSet, "enrichment");
+      appendTrack(section, "בהמשך הדרך", groupedBadges[category].future, earnedSet, pendingSet, "future");
+
+      container.appendChild(section);
+    }
+  }
+
+  function appendTrack(section, title, badges, earnedSet, pendingSet, track) {
+    if (!badges || badges.length === 0) return;
+    var trackSection = document.createElement('div');
+    trackSection.className = 'track-section';
+
+    var trackTitle = document.createElement('h4');
+    trackTitle.className = 'track-title';
+    trackTitle.innerText = title;
+    trackSection.appendChild(trackTitle);
+
+    var row = document.createElement('div');
+    row.className = 'badge-row';
+
+    badges.forEach(function(badge) {
+      var status = getBadgeStatus(badge, earnedSet, pendingSet, track);
+      var statusText = getBadgeStatusText(status);
+      var safeUrl = getPreviewImageUrl(badge.imgUrl);
+
+      var card = document.createElement('div');
+      card.className = 'badge-card badge-' + status;
+      card.onclick = function() {
+        openBadgeModal(safeUrl, badge.name || "תג", statusText);
+      };
+
+      var img = document.createElement('img');
+      img.src = safeUrl;
+      img.alt = badge.name || "תג";
+      img.onerror = function() { this.src = 'https://via.placeholder.com/90'; };
+
+      var nameDiv = document.createElement('div');
+      nameDiv.className = 'badge-name';
+      nameDiv.innerText = badge.name || "";
+
+      var levelDiv = document.createElement('div');
+      levelDiv.className = 'badge-meta';
+      levelDiv.innerText = badge.level || "כללי";
+
+      var statusDiv = document.createElement('div');
+      statusDiv.className = 'badge-status';
+      statusDiv.innerText = statusText;
+
+      card.appendChild(img);
+      card.appendChild(nameDiv);
+      card.appendChild(levelDiv);
+      card.appendChild(statusDiv);
+      row.appendChild(card);
+    });
+
+    trackSection.appendChild(row);
+    section.appendChild(trackSection);
+  }
+
+  function getBadgeStatus(badge, earnedSet, pendingSet, track) {
+    var badgeId = (badge.id || "").toString();
+    if (earnedSet.has(badgeId)) return 'earned';
+    if (pendingSet.has(badgeId)) return 'pending';
+    if (track === 'future') return 'locked';
+    if (track === 'enrichment') return 'enrichment';
+    return 'open';
+  }
+
+  function getBadgeStatusText(status) {
+    if (status === 'earned') return 'הושג';
+    if (status === 'pending') return 'בהמתנה';
+    if (status === 'locked') return 'עדיין לא נפתח';
+    if (status === 'enrichment') return 'העשרה';
+    return 'פתוח לעבודה';
+  }
+
+  function getBadgeTrack(levelText, studentGrade) {
+    var level = (levelText || '').toString();
+    if (level.indexOf('העשרה') !== -1) return 'enrichment';
+    var badgeGrade = extractGradeNumber(level);
+    if (!badgeGrade || !studentGrade) return 'now';
+    return badgeGrade > studentGrade ? 'future' : 'now';
+  }
+
+  function extractGradeNumber(text) {
+    var value = (text || '').toString().replace(/[\"׳']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!value) return null;
+    var numMatch = value.match(/כיתה\s*(\d{1,2})/);
+    if (numMatch) return parseInt(numMatch[1], 10);
+    var letterMatch = value.match(/כיתה\s*([א-ת]{1,2})/);
+    if (!letterMatch) return null;
+    var map = {
+      'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6,
+      'ז': 7, 'ח': 8, 'ט': 9, 'י': 10, 'יא': 11, 'יב': 12
+    };
+    return map[letterMatch[1]] || null;
+  }
+
+  /* ==========================================
+     סקריפט למודל מפת הזום הגדולה (המקורי שלך)
+     ========================================== */
+  function openImageViewer() {
+    if (!serverData || !serverData.mainImage) return;
+    
+    var url = serverData.mainImage;
+    var highResUrl = url;
+    var match = url.match(/id=([a-zA-Z0-9_-]+)/);
+    
+    if (match && match[1]) {
+      // כאן הסוד: טעינת רזולוציה ענקית דרך Thumbnail
+      highResUrl = 'https://drive.google.com/thumbnail?id=' + match[1] + '&sz=w4000';
+    }
+
+    document.getElementById('modal-img').src = highResUrl;
+    document.getElementById('image-modal').style.display = 'flex';
+    resetZoom(); 
+  }
+
+  function closeImageViewer() {
+    document.getElementById('image-modal').style.display = 'none';
+    document.getElementById('modal-img').src = ''; 
+  }
+
+  function zoomImage(step) {
+    currentZoom += step;
+    if (currentZoom < 0.5) currentZoom = 0.5;
+    if (currentZoom > 4) currentZoom = 4; // עד 400%
+    updateZoomDisplay();
+  }
+
+  function resetZoom() {
+    currentZoom = 1;
+    updateZoomDisplay();
+  }
+
+  function updateZoomDisplay() {
+    document.getElementById('zoom-val').innerText = Math.round(currentZoom * 100) + '%';
+    const img = document.getElementById('modal-img');
+    
+    if (currentZoom === 1) {
+      img.style.width = '';
+      img.style.maxWidth = '90vw';
+      img.style.maxHeight = '80vh';
+    } else {
+      img.style.maxWidth = 'none';
+      img.style.maxHeight = 'none';
+      img.style.width = (90 * currentZoom) + 'vw';
+    }
+  }
+
+  /* ==========================================
+     סקריפט למודל התג הבודד
+     ========================================== */
+  function openBadgeModal(imgUrl, badgeName, statusText) {
+    document.getElementById('badgeModalImg').src = imgUrl;
+    document.getElementById('badgeModalTitle').innerText = badgeName;
+    
+    var statusEl = document.getElementById('badgeModalStatus');
+    statusEl.innerText = statusText;
+    
+    if (statusText.includes('הושג')) statusEl.style.color = '#f1c40f'; // צהוב זהב
+    else statusEl.style.color = '#e67e22'; // כתום לממתין
+
+    document.getElementById('badgeModal').style.display = 'flex';
+  }
+
+  function closeBadgeModal() {
+    document.getElementById('badgeModal').style.display = 'none';
+  }
+
+  // יציאה
+  function logout() {
+    sessionStorage.clear();
+    window.location.href = window.location.href.split('?')[0]; 
+  }
+</script>
