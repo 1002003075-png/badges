@@ -5,6 +5,21 @@ var DIRECTORY_SPREADSHEET_PROPERTY_KEY = 'DIRECTORY_SPREADSHEET_ID';
 var DEFAULT_DIRECTORY_SPREADSHEET_ID = '1jwvYeFue8qcSf4soxw5nWpZ97bBqeVAFmMhs8AuxveA';
 var STUDENT_SHEET_NAME = 'Students';
 var TEACHER_SHEET_NAME = 'Teachers';
+var AWARD_LOG_SHEET_NAME = 'מעקב_הענקות_תגים';
+var AWARD_LOG_HEADERS = [
+  'מזהה רשומה',
+  'תאריך הענקה',
+  'תאריך הקרנה',
+  'מזהה תלמיד',
+  'שם תלמיד',
+  'כיתה',
+  'מספר תג',
+  'שם תג',
+  'תחום',
+  'רמה',
+  'מקור',
+  'נוצר בתאריך'
+];
 
 function getDirectorySpreadsheetId() {
   var props = PropertiesService.getScriptProperties();
@@ -489,10 +504,11 @@ function getFullDashboardData(studentId) {
     var idCol = badgesData[j][badgeIdCol];
     var nameCol = badgesData[j][badgeNameCol];
     var imgCol = badgesData[j][badgeImageCol];
+    var cleanNameCol = normalizeNameValue(nameCol);
     var levelCol = normalizeNameValue(badgesData[j][badgeLevelCol]);
     if (!idCol && nameCol === 'תמונה של תגי הלמידה במדעים') { mainImageUrl = imgCol; continue; }
     if (!idCol && nameCol && nameCol.toString().indexOf('***') !== -1) { currentCategory = nameCol.replace(/\*/g, '').trim(); continue; }
-    if (idCol && !isNaN(idCol)) { badgesList.push({ id: idCol.toString(), name: nameCol, imgUrl: imgCol, category: currentCategory, level: levelCol }); }
+    if (idCol && !isNaN(idCol) && cleanNameCol) { badgesList.push({ id: idCol.toString(), name: cleanNameCol, imgUrl: imgCol, category: currentCategory, level: levelCol }); }
   }
   var earnedIds = [];
   var pendingIds = []; 
@@ -590,6 +606,213 @@ function getPendingBadgeApprovals() {
   } catch (e) { return { success: false, message: e.toString() }; }
 }
 
+function getAwardLogSheet_(ss) {
+  ss = ss || SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(AWARD_LOG_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(AWARD_LOG_SHEET_NAME);
+  ensureAwardLogHeader_(sheet);
+  return sheet;
+}
+
+function ensureAwardLogHeader_(sheet) {
+  var lastColumn = Math.max(sheet.getLastColumn(), AWARD_LOG_HEADERS.length);
+  var existing = sheet.getRange(1, 1, 1, lastColumn).getValues()[0];
+  var hasHeader = false;
+  for (var i = 0; i < existing.length; i++) {
+    if (normalizeNameValue(existing[i])) {
+      hasHeader = true;
+      break;
+    }
+  }
+  if (!hasHeader) {
+    sheet.getRange(1, 1, 1, AWARD_LOG_HEADERS.length).setValues([AWARD_LOG_HEADERS]);
+    sheet.setFrozenRows(1);
+    return;
+  }
+
+  var changed = false;
+  for (var h = 0; h < AWARD_LOG_HEADERS.length; h++) {
+    if (!normalizeNameValue(existing[h])) {
+      existing[h] = AWARD_LOG_HEADERS[h];
+      changed = true;
+    }
+  }
+  if (changed) sheet.getRange(1, 1, 1, AWARD_LOG_HEADERS.length).setValues([existing.slice(0, AWARD_LOG_HEADERS.length)]);
+  sheet.setFrozenRows(1);
+}
+
+function buildBadgeMetaMap_(badgesSheet) {
+  var data = badgesSheet.getDataRange().getValues();
+  var map = {};
+  if (!data.length) return map;
+
+  var headers = data[0];
+  var badgeIdCol = findColumnIndex(headers, ['מזהה', 'id', 'badge id'], 0);
+  var badgeNameCol = findColumnIndex(headers, ['ערך', 'שם', 'name', 'badge name'], 1);
+  var badgeLevelCol = findColumnIndex(headers, ['רמה', 'level', 'badge level'], 3);
+  var currentCategory = 'כללי';
+
+  for (var i = 1; i < data.length; i++) {
+    var row = data[i];
+    var rowId = normalizeCredential(row[badgeIdCol]);
+    var rowName = row[badgeNameCol];
+    if (!rowId && rowName && rowName.toString().indexOf('***') !== -1) {
+      currentCategory = rowName.toString().replace(/\*/g, '').trim() || 'כללי';
+      continue;
+    }
+    if (!rowId) continue;
+    map[rowId] = {
+      id: rowId,
+      name: normalizeNameValue(rowName),
+      category: currentCategory,
+      level: normalizeNameValue(row[badgeLevelCol])
+    };
+  }
+
+  return map;
+}
+
+function makeAwardLogKey_(studentId, badgeId) {
+  return normalizeCredential(studentId) + '|' + normalizeCredential(badgeId);
+}
+
+function makeAwardRecordId_(studentId, badgeId) {
+  return 'award-' + normalizeCredential(studentId) + '-' + normalizeCredential(badgeId);
+}
+
+function getExistingAwardLogKeys_(logSheet) {
+  var data = logSheet.getDataRange().getValues();
+  var keys = {};
+  if (data.length < 2) return keys;
+
+  var headers = data[0];
+  var studentIdCol = findColumnIndex(headers, ['מזהה תלמיד', 'student id'], 3);
+  var badgeIdCol = findColumnIndex(headers, ['מספר תג', 'badge id'], 6);
+
+  for (var i = 1; i < data.length; i++) {
+    var studentId = normalizeCredential(data[i][studentIdCol]);
+    var badgeId = normalizeCredential(data[i][badgeIdCol]);
+    if (studentId && badgeId) keys[makeAwardLogKey_(studentId, badgeId)] = true;
+  }
+
+  return keys;
+}
+
+function isPendingBadgeCell_(value) {
+  return normalizeNameValue(value) === 'המתנה';
+}
+
+function addBadgeAwardLogEntries_(ss, awards, source, awardedAt) {
+  if (!awards || !awards.length) return { added: 0, skipped: 0 };
+
+  var logSheet = getAwardLogSheet_(ss);
+  var existingKeys = getExistingAwardLogKeys_(logSheet);
+  var badgesSheet = ss.getSheetByName('Badges');
+  var badgeMetaMap = badgesSheet ? buildBadgeMetaMap_(badgesSheet) : {};
+  var createdAt = new Date();
+  var rows = [];
+  var skipped = 0;
+
+  for (var i = 0; i < awards.length; i++) {
+    var award = awards[i];
+    var studentId = normalizeCredential(award.studentId);
+    var badgeId = normalizeCredential(award.badgeId);
+    if (!studentId || !badgeId) {
+      skipped++;
+      continue;
+    }
+
+    var key = makeAwardLogKey_(studentId, badgeId);
+    if (existingKeys[key]) {
+      skipped++;
+      continue;
+    }
+
+    var meta = award.badgeMeta || badgeMetaMap[badgeId] || {};
+    rows.push([
+      makeAwardRecordId_(studentId, badgeId),
+      awardedAt || createdAt,
+      '',
+      studentId,
+      normalizeNameValue(award.studentName),
+      normalizeNameValue(award.className),
+      badgeId,
+      normalizeNameValue(meta.name),
+      normalizeNameValue(meta.category),
+      normalizeNameValue(meta.level),
+      source || 'הענקה',
+      createdAt
+    ]);
+    existingKeys[key] = true;
+  }
+
+  if (rows.length) {
+    logSheet.getRange(logSheet.getLastRow() + 1, 1, rows.length, AWARD_LOG_HEADERS.length).setValues(rows);
+  }
+
+  return { added: rows.length, skipped: skipped };
+}
+
+function backfillBadgeAwardLogOnce() {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var studentsSheet = ss.getSheetByName('Students');
+    var badgesSheet = ss.getSheetByName('Badges');
+    if (!studentsSheet || !badgesSheet) return { success: false, message: 'חסר גיליון Students או Badges.' };
+
+    var data = studentsSheet.getDataRange().getValues();
+    if (data.length < 4) return { success: true, message: 'לא נמצאו תלמידים למעבר.', added: 0, skipped: 0, pending: 0 };
+
+    var demoRow = data[2];
+    var badgeMetaMap = buildBadgeMetaMap_(badgesSheet);
+    var awards = [];
+    var pending = 0;
+    var scannedStudents = 0;
+
+    for (var r = 3; r < data.length; r++) {
+      var row = data[r];
+      var studentId = normalizeCredential(row[0]);
+      if (!isStudentId(studentId)) continue;
+      scannedStudents++;
+
+      var studentName = normalizeNameValue(row[1]);
+      var className = normalizeNameValue(row[2]);
+      for (var c = 3; c < demoRow.length; c++) {
+        var badgeId = normalizeCredential(demoRow[c]);
+        if (!badgeId) continue;
+
+        var cellValue = row[c];
+        if (normalizeNameValue(cellValue) === '') continue;
+        if (isPendingBadgeCell_(cellValue)) {
+          pending++;
+          continue;
+        }
+
+        awards.push({
+          studentId: studentId,
+          studentName: studentName,
+          className: className,
+          badgeId: badgeId,
+          badgeMeta: badgeMetaMap[badgeId]
+        });
+      }
+    }
+
+    var result = addBadgeAwardLogEntries_(ss, awards, 'מעבר היסטורי', new Date());
+    return {
+      success: true,
+      message: 'מעבר יומן ההענקות הסתיים.',
+      scannedStudents: scannedStudents,
+      awardsFound: awards.length,
+      added: result.added,
+      skipped: result.skipped,
+      pending: pending
+    };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
 // ==========================================
 // 4. פעולות כתיבה לגיליון
 // ==========================================
@@ -605,11 +828,26 @@ function processRecommendations(actionType, badgeId, studentIds) {
     }
     if (badgeCol === -1) return { success: false, message: 'התג לא נמצא.' };
     var valueToWrite = actionType === 'approve' ? badgeId : 'המתנה';
+    var selectedIds = {};
+    for (var s = 0; s < studentIds.length; s++) {
+      selectedIds[normalizeCredential(studentIds[s])] = true;
+    }
+    var awardsToLog = [];
     for (var i = 1; i < data.length; i++) {
-      if (studentIds.indexOf(data[i][0].toString().trim()) !== -1) {
+      var studentId = normalizeCredential(data[i][0]);
+      if (selectedIds[studentId]) {
          studentsSheet.getRange(i + 1, badgeCol).setValue(valueToWrite);
+         if (actionType === 'approve') {
+           awardsToLog.push({
+             studentId: studentId,
+             studentName: normalizeNameValue(data[i][1]),
+             className: normalizeNameValue(data[i][2]),
+             badgeId: badgeId
+           });
+         }
       }
     }
+    if (actionType === 'approve') addBadgeAwardLogEntries_(ss, awardsToLog, 'סריקת מבחנים', new Date());
     return { success: true, message: 'הפעולה בוצעה בהצלחה!' };
   } catch (e) { return { success: false, message: e.toString() }; }
 }
@@ -625,14 +863,22 @@ function assignMultipleBadgesToStudent(studentId, badgeIds) {
     }
     if (studentRow === -1) return { success: false, message: 'התלמיד לא נמצא.' };
     var demoRow = data[2]; 
+    var awardsToLog = [];
     for (var b = 0; b < badgeIds.length; b++) {
       for (var col = 3; col < demoRow.length; col++) {
         if (demoRow[col].toString() === badgeIds[b].toString()) {
           studentsSheet.getRange(studentRow, col + 1).setValue(badgeIds[b]); 
+          awardsToLog.push({
+            studentId: normalizeCredential(data[studentRow - 1][0]),
+            studentName: normalizeNameValue(data[studentRow - 1][1]),
+            className: normalizeNameValue(data[studentRow - 1][2]),
+            badgeId: badgeIds[b]
+          });
           break;
         }
       }
     }
+    addBadgeAwardLogEntries_(ss, awardsToLog, 'הענקה ידנית', new Date());
     return { success: true, message: 'התגים הוענקו!' };
   } catch (e) { return { success: false, message: e.toString() }; }
 }
